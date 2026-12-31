@@ -12,7 +12,7 @@
    const code=value.trim().split('#').pop().split('.')[0]
    if(!/^[\w-]{43}$/.test(code))throw Error('code')
    const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt','encrypt'])
-   const r=await fetch('edition.bin')
+   const r=await fetch('edition.bin?v=6b080b416e50')
    if(!r.ok)throw Error('fetch')
    const file=new Uint8Array(await r.arrayBuffer())
    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:file.slice(0,12)},key,file.subarray(12))
@@ -22,7 +22,7 @@
    try{if(get('remember').checked)localStorage.setItem('cbv.access',code);else localStorage.removeItem('cbv.access')}catch{}
    get('pass').value=''
    const script=document.createElement('script')
-   script.src='reader.js'
+   script.src='reader.js?v=6928457460b2'
    script.onerror=()=>{document.body.classList.add('locked');note.textContent='새로고침 후 다시 시도하세요.'}
    document.body.classList.remove('locked')
    document.body.append(script)

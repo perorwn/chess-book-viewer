@@ -104,7 +104,7 @@ function style(){
 }
 function openBox(title,html){pause();id('heading').textContent=title;panel.innerHTML=html;if(!dlg.open)dlg.showModal();panel.scrollTop=0}
 act('close',()=>dlg.close());dlg.onclick=e=>{if(e.target===dlg&&e.clientX<dlg.getBoundingClientRect().left||e.target===dlg&&e.clientX>dlg.getBoundingClientRect().right)dlg.close()}
-function state(n){if(n==null||n<0)return setup();let a=N[n];if(a.f)return setup(a.f,a.l);let [f,t,u]=a.u;return after(state(a.p),{f,t,u})}
+function state(n){if(n==null||n<0)return setup();let a=N[n];if(a.f)return setup(a.f,a.l,a.rights);let [f,t,u]=a.u;return after(state(a.p),{f,t,u})}
 function section(p){let i=P[p][0];return B.slice(i,P[p+1]?.[0]??B.length)}
 function mark(){id('mark').classList.toggle('on',!!pref.marks[page]);id('mark').title=pref.marks[page]?'책갈피 해제':'현재 쪽 책갈피'}
 function render(p){
@@ -126,7 +126,7 @@ function render(p){
 function goto(p,i=null){
  if(p<0||p>=P.length)return
  pause();dlg.close();render(p);choice={}
- let group=section(p).slice(i==null?0:i-P[p][0]),b=group.find(b=>b.fig||b.c=='moves')||group.find(b=>b.ids)
+ let group=section(p).slice(i==null?0:i-P[p][0]),b=group.find(b=>b.fig||b.ids?.length)
  select(b?.n??b?.ids?.[0]??-1,false,b?.fig?B.indexOf(b):-1)
  if(i!=null)id('b'+i)?.scrollIntoView({block:'start'})
  save()
@@ -138,7 +138,8 @@ function select(n,follow=true,fi=-1){
  j=n;custom=[];figIndex=fi;selection=null;shapes=[];pos=state(n)
  if(n>=0){
  let h=n;while(N[h].p>=0){choice[N[h].p]=h;h=N[h].p}
- if(follow&&B[N[n].i].p!=page)render(B[N[n].i].p)
+ let dest=B[fi>=0?fi:N[n].i].p
+ if(follow&&dest!=page)render(dest)
  }
  document.querySelectorAll('article .active').forEach(e=>e.classList.remove('active'))
  let a=fi>=0?id('b'+fi):article.querySelector('[data-n="'+j+'"]')
@@ -169,98 +170,64 @@ article.onclick=e=>{
  else if(d){let i=+d.dataset.fig;select(B[i].n,false,i)}
 }
 article.onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('a,img'))e.target.click()}
-// Keep the printed order of the examples, including variations that start midgame.
-const studies=[],studyIndex=new Map()
-function buildStudies(){
- for(let [i,b] of B.entries()){
-  let ids=b.ids
-  if(b.fig){
-   if(N[b.n].p<0)studies.push({ids:[b.n],fig:i})
-   continue
-  }
-  if(!ids?.length||!(b.c=='moves'||[65,69,189,314,346].includes(i)))continue
-  let g=studies.at(-1),prev=g?.ids.at(-1),bridge=[]
-  let n=N[ids[0]].p
-  while(n>=0&&n!==prev&&N[n].p>=0){bridge.unshift(n);n=N[n].p}
-  if(n===prev&&i!==346)g.ids.push(...bridge,...ids)
-  else studies.push({ids:ids.slice()})
+// A printed occurrence and a chess position are different things. Navigation
+// follows the former, while the board and variation strip use the latter.
+const pages=P.map(()=>[]),printed=new Map()
+for(const [i,b] of B.entries()){
+ const list=pages[b.p]
+ if(b.fig&&N[b.n].i===i)list.push({n:b.n,i,fi:i})
+ for(const n of b.ids||[]){
+  printed.set(n,list.length)
+  list.push({n,i,fi:-1})
  }
- // When the main line ends at a fork, continue with the first printed
- // line and revisit the fork for each sibling before the next example.
- // Mid-line annotations remain selectable without diverting the main line.
- const ends=new Map(studies.map(g=>[g.ids.at(-1),g]))
- const forks=new Map()
- for(const {c,ids} of B){
-  if(c!=='variation'||!ids?.length)continue
-  const g=ends.get(N[ids[0]].p)
-  if(!g||!ids.every((n,i)=>!i||N[n].p===ids[i-1]))continue
-  if(!forks.has(g))forks.set(g,[])
-  forks.get(g).push(ids)
- }
- for(const [g,[first,...siblings]] of forks){
-  g.ids.push(...first)
-  studies.splice(studies.indexOf(g)+1,0,...siblings.map(ids=>({ids:ids.slice(),sibling:true})))
- }
- studies.forEach((g,i)=>g.ids.forEach(n=>studyIndex.set(n,i)))
-}
-buildStudies()
-function hasNextVariation(){
- const i=studyIndex.get(j)
- return i!=null&&studies[i].ids.at(-1)===j&&!!studies[i+1]?.sibling
 }
 function path(){
- let arr=[],h=j
- while(h>=0){arr.unshift(h);h=N[h].p}
- let group=studies[studyIndex.get(j)]
- if(!group&&N[j]?.p===-1)group=studies.find(g=>N[g.ids[0]].p===j)
- h=j
- while(h>=0){
-  let next=choice[h]
-  if(next==null)next=group?group.ids[group.ids.indexOf(h)+1]:N[h].next
-  if(next==null||N[next].p!==h)break
-  arr.push(next);h=next
-  if(studyIndex.has(h))group=studies[studyIndex.get(h)]
+ const line=[]
+ for(let n=j;n>=0;n=N[n].p)line.unshift(n)
+ for(let n=j;n>=0;){
+  const next=choice[n]??N[n].next
+  if(next==null||N[next].p!==n)break
+  line.push(next);n=next
  }
- return arr
+ return line
 }
-function neighbor(dir){
- let index=studyIndex.get(j)
- let g=studies[index]
- if(g&&dir<0&&j!==g.ids[0]&&!(g.fig!=null&&j===g.ids[1]))return null
- if(j<0)return null
- if(index==null){
-  let i=figIndex>=0?figIndex:N[j].i
-  return dir>0?studies.find(s=>N[s.ids[0]].i>i):studies.findLast(s=>N[s.ids.at(-1)].i<i)
+function adjacent(dir){
+ const list=pages[page]
+ let at=printed.get(j)
+ if(figIndex>=0){
+  // Repeated diagrams are anchors, not a replay of an earlier move.
+  at=list.findIndex(x=>x.i>=figIndex)
+  if(at===-1)at=list.length
+  if(dir>0&&list[at]?.fi===figIndex)at++
+  return list[dir>0?at:at-1]
  }
- return studies[index+dir]
+ if(at!=null&&list[at]?.n===j)return list[at+dir]
+ if(j>=0&&dir>0){
+  const next=path()[1]
+  if(next!=null)return {n:next,i:N[next].i,fi:-1}
+ }
+ if(j<0&&dir>0)return list[0]
 }
-function cross(dir){
- let g=neighbor(dir)
- if(g){
-  let n=dir>0?g.ids[0]:g.ids.at(-1),i=N[n].i
-  if(dir>0&&B[i].p>page+1)return goto(page+1)
-  choice={}
-  let fi=B[i].fig?i:-1
-  if(B[i].p!=page)render(B[i].p)
-  select(n,true,fi)
-  return
- }
- if(dir<0&&page>0){
-  let prev=section(page-1).filter(b=>b.fig||b.ids?.length).at(-1)
-  if(prev){choice={};render(page-1);select(prev.n??prev.ids.at(-1),true,prev.fig?B.indexOf(prev):-1)}
-  else goto(page-1)
- }else goto(page+dir)
+function canStep(dir){
+ return !!adjacent(dir)||!!P[page+dir]
 }
 function pause(){clearInterval(auto);auto=null;id('play').innerHTML=icon('play')}
 function step(dir,all=false){
  if(custom.length){if(dir<0){if(all)custom=[];else custom.pop();pos=custom.at(-1)?.s||state(j);shapes=[];selection=null;paint()}return}
- let line=path(),k=line.indexOf(j)
- if(!all&&dir<0&&(k<=1||studies[studyIndex.get(j)]?.ids[0]===j)){
-  if(neighbor(-1)||k<=0||!studyIndex.has(j))return cross(-1)
+ if(all){
+  const line=path(),n=dir>0?line.at(-1):line[0]
+  if(n!=null)select(n)
+  return
  }
- let h=all?line[dir>0?line.length-1:0]:line[k+dir]
- if(h!=null)select(h)
- else if(!all&&(!auto||dir>0&&hasNextVariation()))cross(dir)
+ let target=adjacent(dir)
+ if(!target){
+  const p=page+dir
+  if(!P[p])return pause()
+  target=dir>0?pages[p][0]:pages[p].at(-1)
+  if(!target)return goto(p)
+ }
+ choice={}
+ select(target.n,true,target.fi)
  if(id('play').disabled)pause()
 }
 function play(){if(auto)return pause();if(id('play').disabled)return;id('play').innerHTML=icon('pause');auto=setInterval(()=>step(1),pref.speed)}
@@ -296,7 +263,8 @@ function snapped(e,a,x){
 }
 function overlay(extra=[]){
  let content=figIndex>=0&&B[figIndex].fig=='d1'?'<path d="M0 400H800" stroke="#b43724" stroke-width="7"/>':figIndex>=0&&B[figIndex].fig=='d2'?'<rect x="300" y="300" width="200" height="200" fill="none" stroke="#b43724" stroke-width="7"/><circle cx="400" cy="400" r="10" fill="#b43724"/>':''
- let marks=[...(analysis&&pref.suggest&&hint&&!shapes.length&&!extra.length?[hint]:[]),...shapes,...extra]
+ const plan=!custom.length&&N[j]?.arrows
+ let marks=[...(plan||(analysis&&pref.suggest&&hint&&!shapes.length&&!extra.length?[hint]:[])),...shapes,...extra]
  for(let m of marks){
   let [a,b,c]=m,x=map(a)%8*100+50,y=(map(a)>>3)*100+50,u=map(b)%8*100+50,v=(map(b)>>3)*100+50
   let len=Math.hypot(u-x,v-y),angle=Math.atan2(v-y,u-x)*180/Math.PI
@@ -331,17 +299,18 @@ function drawEnd(a,x){
 function paint(){
  squares()
  let w=!(pos.ply%2),both=pos.a.includes('K')&&pos.a.includes('k'),end=both&&!legal(pos).length
- id('turn').textContent=!both?'개념도':end?check(pos)?'체크메이트':'스테일메이트':(w?'백':'흑')+' 차례'+(check(pos)?' · 체크':'')
+ const illustration=!custom.length&&figIndex<0&&N[j]?.label
+ id('turn').textContent=illustration?'해설':!both?'개념도':end?check(pos)?'체크메이트':'스테일메이트':(w?'백':'흑')+' 차례'+(check(pos)?' · 체크':'')
  id('turn').className='flex'+(w?'':' black')
- id('current').textContent=custom.length?'직접 두기 · '+custom.at(-1).san:figIndex>=0?B[figIndex].name:N[j]?.san?number(pos.ply-1)+' '+N[j].san:N[j]?.r||'시작 위치'
+ id('current').textContent=illustration||(custom.length?'직접 두기 · '+custom.at(-1).san:figIndex>=0?B[figIndex].name:N[j]?.san?number(pos.ply-1)+' '+N[j].san:N[j]?.r||'시작 위치')
  let line=path(),k=line.indexOf(j)
  id('first').disabled=!custom.length&&k<1
- id('before').disabled=!custom.length&&k<1&&page===0
- id('before').title=!custom.length&&(k<=1||studies[studyIndex.get(j)]?.ids[0]===j)?'이전 기보 또는 이전 쪽 (←)':'이전 수 (←)'
+ id('before').disabled=!custom.length&&!canStep(-1)
+ id('before').title=custom.length?'한 수 취소 (←)':'본문의 이전 수 (←)'
  id('last').disabled=custom.length>0||k>=line.length-1
- id('play').disabled=custom.length>0||(k>=line.length-1&&!hasNextVariation())
- id('after').disabled=custom.length>0||(k>=line.length-1&&page>=P.length-1&&!neighbor(1))
- id('after').title=hasNextVariation()?'다음 변화수 (→)':k>=line.length-1?'다음 기보 또는 다음 쪽 (→)':'다음 수 (→)'
+ id('play').disabled=custom.length>0||!(adjacent(1)||pages[page+1]?.length)
+ id('after').disabled=custom.length>0||!canStep(1)
+ id('after').title='본문의 다음 수 (→)'
  document.body.style.setProperty('--rows',pref.pvCount)
  document.body.classList.toggle('analyzing',analysis)
  id('undo').hidden=!custom.length
@@ -351,7 +320,7 @@ function paint(){
  return '<button data-step="'+n+'" class="chip '+(j===n?'on':'')+'">'+(ply%2&&i?'':'<small>'+number(ply)+'</small>')+N[n].san+'</button>'
  }).join('')
  fitRow(strip,custom.length?custom.length-1:Math.max(0,k-1))
- analyze(both&&!end)
+ analyze(both&&!end&&!(illustration&&N[j].arrows))
 }
 id('strip').onclick=e=>{
  if(e.target.closest('.moreMoves'))return expandMoves(id('strip'))
@@ -409,7 +378,7 @@ act('library',()=>{
  let ta=$('textarea');ta.value=pref.notes[page]||'';act('noteSave',()=>{if(ta.value.trim())pref.notes[page]=ta.value.trim();else delete pref.notes[page];save();dlg.close();toast('메모를 반영했습니다.')})
 })
 act('settings',()=>{
- openBox('읽기 설정','<div class="row">글자 크기<div class="flex"><button id="less">−</button><span id="size"></span><button id="plus">＋</button></div></div>'+[['serif','본문 글꼴','고딕','명조'],['night','화면','밝게','어둡게'],['blue','체스판','리체스 브라운','블루'],['snap','화살표 방향 보정','끄기','켜기']].map(([k,t,a,b])=>'<label class="row">'+t+'<select id="'+k+'"><option>'+a+'</option><option>'+b+'</option></select></label>').join('')+'<label class="row">자동 재생 간격<select id="speed"><option value="800">0.8초</option><option value="1600">1.6초</option><option value="3000">3초</option></select></label><hr><p>← → 수 이동 · 스페이스바 재생 및 정지 · F 보드 뒤집기 · Page Up / Down 쪽 이동</p><p>초록색 기보와 도해를 누르면 체스판이 바뀝니다. 기보 양 끝에서는 방향키로 다음 기보나 이전 기보로 이동합니다.</p><p>우클릭하면 원, 우클릭한 채 끌면 화살표가 그려집니다. Shift 또는 Ctrl은 빨강, Alt는 파랑, 두 가지를 함께 누르면 노랑입니다. 같은 표시를 반복하면 하나만 지워지고 좌클릭하면 모두 지워집니다.</p><p>읽던 쪽과 메모는 이 브라우저에 저장됩니다. 같은 브라우저에서 같은 파일을 열면 이어서 읽을 수 있습니다.</p><p>기물은 <a href="https://github.com/lichess-org/lila/tree/master/public/piece/cburnett" target="_blank" rel="noopener">Cburnett</a> © Colin M. L. Burnett (GPL v2+)입니다. <a href="https://github.com/nmrugg/stockfish.js/tree/v16.0.0" target="_blank" rel="noopener">Stockfish.js 16</a>은 GPL v3로 제공되며 이 파일에 맞게 WASM 로딩을 수정했습니다. <button id="license">라이선스 보기</button></p>')
+ openBox('읽기 설정','<div class="row">글자 크기<div class="flex"><button id="less">−</button><span id="size"></span><button id="plus">＋</button></div></div>'+[['serif','본문 글꼴','고딕','명조'],['night','화면','밝게','어둡게'],['blue','체스판','리체스 브라운','블루'],['snap','화살표 방향 보정','끄기','켜기']].map(([k,t,a,b])=>'<label class="row">'+t+'<select id="'+k+'"><option>'+a+'</option><option>'+b+'</option></select></label>').join('')+'<label class="row">자동 재생 간격<select id="speed"><option value="800">0.8초</option><option value="1600">1.6초</option><option value="3000">3초</option></select></label><hr><p>← → 수 이동 · 스페이스바 재생 및 정지 · F 보드 뒤집기 · Page Up / Down 쪽 이동</p><p>방향키와 재생 버튼은 본문 순서대로 모든 수를 따라갑니다. 괄호 안 변화수와 도해 설명도 포함됩니다. 상대 응수가 생략된 구상은 해설로 구분하고, 한 가지 보드로 확정하기 어려운 수는 파란 화살표로 표시합니다.</p><p>우클릭하면 원, 우클릭한 채 끌면 화살표가 그려집니다. Shift 또는 Ctrl은 빨강, Alt는 파랑, 두 가지를 함께 누르면 노랑입니다. 같은 표시를 반복하면 하나만 지워지고 좌클릭하면 모두 지워집니다.</p><p>읽던 쪽과 메모는 이 브라우저에 저장됩니다. 같은 브라우저에서 같은 파일을 열면 이어서 읽을 수 있습니다.</p><p>기물은 <a href="https://github.com/lichess-org/lila/tree/master/public/piece/cburnett" target="_blank" rel="noopener">Cburnett</a> © Colin M. L. Burnett (GPL v2+)입니다. <a href="https://github.com/nmrugg/stockfish.js/tree/v16.0.0" target="_blank" rel="noopener">Stockfish.js 16</a>은 GPL v3로 제공되며 이 파일에 맞게 WASM 로딩을 수정했습니다. <button id="license">라이선스 보기</button></p>')
  act('license',()=>{openBox('GNU GPL v3','<pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>');$('#panel pre').textContent=id('gpl').textContent})
  for(let k of ['serif','night','blue','snap']){id(k).selectedIndex=+!!pref[k];id(k).onchange=()=>{pref[k]=!!id(k).selectedIndex;style();save()}}
  id('speed').value=pref.speed;id('speed').onchange=()=>{pref.speed=+id('speed').value;save()}
