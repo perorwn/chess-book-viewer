@@ -1,0 +1,1 @@
+Keep public files and commit messages generic. Never publish book text, source documents, access links, keys, tokens or reading data. Preserve the encrypted edition when editing the interface. Test changes, commit them to main and verify the GitHub Pages deployment.
