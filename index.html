@@ -187,6 +187,10 @@ body.locked>header,body.locked>main,body:not(.locked)>#gate{display:none}
 #unlock .go,#syncBox .go{background:var(--green);color:var(--paper);width:100%;height:46px}
 #feedback{margin-top:12px;min-height:20px;font-size:13px;color:#95472d}
 #cloud{position:relative}
+#importBook{background:var(--light);color:var(--green);white-space:nowrap}
+#importBook[hidden]{display:none}
+@media(max-width:600px){header:has(#importBook:not([hidden])) .brand{display:none}}
+@media(max-width:380px){header:has(#importBook:not([hidden])) .logo{display:none}}
 #cloud[data-state]::after{content:"";position:absolute;top:4px;left:22px;background:#57a476;border:2px solid var(--paper);width:7px;height:7px;border-radius:50%}
 #cloud[data-state=busy]::after{background:#d99d38}
 #cloud[data-state=error]::after{background:#c84a3b}
@@ -210,7 +214,7 @@ body.locked>header,body.locked>main,body:not(.locked)>#gate{display:none}
 </form></div>
 
 <header><div class="flex"><span class="logo"></span><span class="brand">Chess Book Viewer</span></div><nav>
-<button id="toc" title="목차" data-icon="list"><span>목차</span></button><button id="search" title="본문 검색" data-icon="search"><span>검색</span></button><button id="library" title="책갈피와 메모" data-icon="book"><span>책갈피 · 메모</span></button><button id="cloud" title="기기 동기화" aria-label="기기 동기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18a5 5 0 0 1-1-9.9 7 7 0 0 1 13.5 1.5A4.3 4.3 0 0 1 18 18M9 14l3-3 3 3m-3-3v10"/></svg><span>동기화</span></button><button id="settings" title="읽기 설정">Aa</button></nav></header>
+<button id="toc" title="목차" data-icon="list"><span>목차</span></button><button id="search" title="본문 검색" data-icon="search"><span>검색</span></button><button id="library" title="책갈피와 메모" data-icon="book"><span>책갈피 · 메모</span></button><input type="file" hidden id="bookFile"><button id="importBook" title="이 기기에서 ChessBookViewer.html 선택">전체판 열기</button><button id="cloud" title="기기 동기화" aria-label="기기 동기화"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18a5 5 0 0 1-1-9.9 7 7 0 0 1 13.5 1.5A4.3 4.3 0 0 1 18 18M9 14l3-3 3 3m-3-3v10"/></svg><span>동기화</span></button><button id="settings" title="읽기 설정">Aa</button></nav></header>
 <main><section id="paper"><div class="crumb flex"><button id="crumb"></button><button id="mark" data-icon="mark" title="현재 쪽 책갈피"></button></div><div id="read"><article></article></div><footer><div class="pager"><button id="prev" data-icon="left" title="이전 쪽"><span class="word">이전</span></button><input type="range" id="range" min="1" aria-label="쪽 이동"><button id="page"></button><button id="next" title="다음 쪽"><span class="word">다음</span></button></div></footer></section>
 <aside><div id="station"><div class="toolbar"><div class="flex" style="min-width:0"><span class="flex" id="turn"></span><span id="current"></span></div><div class="flex"><button id="draw" data-icon="arrow" title="한 번 그리기 · 우클릭으로도 표시할 수 있습니다"></button><button id="clear" data-icon="clear" title="표시 지우기" hidden></button><button id="flip" data-icon="flip" title="보드 뒤집기 (F)"></button><button id="copy" data-icon="copy" title="FEN 복사"></button></div></div>
 <div id="boardbox"><div id="evalbar" hidden><div id="evalFill"></div></div><div id="board" aria-label="체스판"></div></div>
@@ -891,4 +895,4 @@ the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <http://www.gnu.org/philosophy/why-not-lgpl.html>.
 
-</script><script src="access.js?v=58173c468f90"></script></body></html>
+</script><script src="access.js?v=02b78404f3fd"></script></body></html>

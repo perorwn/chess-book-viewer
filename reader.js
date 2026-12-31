@@ -104,7 +104,7 @@ function style(){
 }
 function openBox(title,html){pause();id('heading').textContent=title;panel.innerHTML=html;if(!dlg.open)dlg.showModal();panel.scrollTop=0}
 act('close',()=>dlg.close());dlg.onclick=e=>{if(e.target===dlg&&e.clientX<dlg.getBoundingClientRect().left||e.target===dlg&&e.clientX>dlg.getBoundingClientRect().right)dlg.close()}
-function state(n){if(n==null||n<0)return setup();let a=N[n];if(a.f)return setup(a.f,a.l,a.rights);let [f,t,u]=a.u;return after(state(a.p),{f,t,u})}
+function state(n){if(n==null||n<0)return setup();let a=N[n];if(a.f)return setup(a.f,a.l,a.rights,a.ep);let [f,t,u]=a.u;return after(state(a.p),{f,t,u})}
 function section(p){let i=P[p][0];return B.slice(i,P[p+1]?.[0]??B.length)}
 function mark(){id('mark').classList.toggle('on',!!pref.marks[page]);id('mark').title=pref.marks[page]?'책갈피 해제':'현재 쪽 책갈피'}
 function render(p){
@@ -118,7 +118,7 @@ function render(p){
  if(b.t=='image')return '<img id="cover" alt="Chess Book Viewer 표지" src="data:image/png;base64,'+imgs.cover+'">'
  return '<'+b.t+' id="b'+i+'" class="'+b.c+'">'+h+'</'+b.t+'>'
  }).join('')
- article.querySelectorAll('a').forEach(a=>{a.tabIndex=0;a.setAttribute('role','link');if(A[a.dataset.ref]==null){a.style.color='var(--sub)';a.title='50쪽 범위 밖의 참조'}})
+ article.querySelectorAll('a').forEach(a=>{a.tabIndex=0;a.setAttribute('role','link');if(A[a.dataset.ref]==null){a.style.color='var(--sub)';a.title='연결할 수 없는 참조'}})
  id('read').scrollTop=0;id('range').max=P.length;id('range').value=p+1
  id('page').innerHTML='<b>'+(p+1)+'</b> / '+P.length+'쪽'
  id('prev').disabled=p==0;id('next').disabled=p==P.length-1;mark()
@@ -131,7 +131,7 @@ function goto(p,i=null){
  if(i!=null)id('b'+i)?.scrollIntoView({block:'start'})
  save()
 }
-function jump(i){if(i==null)return toast('이 참조는 50쪽 미리보기 범위를 벗어납니다.');goto(B[i].p,i)}
+function jump(i){if(i==null)return toast('참조 위치를 찾지 못했습니다.');goto(B[i].p,i)}
 function select(n,follow=true,fi=-1){
  let animate=follow&&!custom.length&&j!==n&&j>=0&&n>=0&&(N[n].p===j||N[j].p===n)
  let previous=j
@@ -236,7 +236,7 @@ function play(){if(auto)return pause();if(id('play').disabled)return;id('play').
 act('first',()=>{pause();step(-1,true)});act('last',()=>{pause();step(1,true)});act('before',()=>{pause();step(-1)});act('after',()=>{pause();step(1)});act('play',play)
 act('prev',()=>goto(page-1));act('next',()=>goto(page+1))
 id('range').oninput=e=>goto(+e.target.value-1)
-act('page',()=>{openBox('쪽 이동','<form class="row"><input type="number" min="1" max="'+P.length+'" value="'+(page+1)+'" required><button class="solid">이동</button></form><p>전자책을 문단과 도해 기준으로 나눈 미리보기 50쪽입니다.</p>');$('#panel input').select();$('#panel form').onsubmit=e=>{e.preventDefault();goto(+$('#panel input').value-1)}})
+act('page',()=>{openBox('쪽 이동','<form class="row"><input type="number" min="1" max="'+P.length+'" value="'+(page+1)+'" required><button class="solid">이동</button></form><p>문단과 도해 기준으로 나눈 전체 '+P.length+'쪽입니다.</p>');$('#panel input').select();$('#panel form').onsubmit=e=>{e.preventDefault();goto(+$('#panel input').value-1)}})
 function map(x){return flipped?63-x:x}
 function squares(){
  let a=pos.a,king=check(pos)?pos.a.indexOf(pos.ply%2?'k':'K'):-1,L=selection!=null?legal(pos).filter(m=>m.f==selection):[],last=custom.at(-1)?.u??N[j]?.u
@@ -373,12 +373,12 @@ act('search',()=>{
 })
 act('mark',()=>{if(pref.marks[page])delete pref.marks[page];else pref.marks[page]=true;mark();save();toast(pref.marks[page]?'책갈피를 추가했습니다.':'책갈피를 해제했습니다.')})
 act('library',()=>{
- let items=[...new Set([...Object.keys(pref.marks),...Object.keys(pref.notes)])].sort((a,b)=>a-b)
+ let items=[...new Set([...Object.keys(pref.marks),...Object.keys(pref.notes)])].filter(p=>P[p]).sort((a,b)=>a-b)
  openBox('책갈피 · 메모','<div class="row"><b>'+(page+1)+'쪽 메모</b><button class="solid" id="noteSave">저장</button></div><textarea rows="4" placeholder="이 쪽에서 기억할 내용을 적어 보세요."></textarea><hr>'+ (items.map(p=>entry((pref.marks[p]?'책갈피 · ':'')+(pref.notes[p]||P[p][1]),P[p][0])).join('')||'<p>저장한 책갈피와 메모가 여기에 표시됩니다.</p>'))
  let ta=$('textarea');ta.value=pref.notes[page]||'';act('noteSave',()=>{if(ta.value.trim())pref.notes[page]=ta.value.trim();else delete pref.notes[page];save();dlg.close();toast('메모를 반영했습니다.')})
 })
 act('settings',()=>{
- openBox('읽기 설정','<div class="row">글자 크기<div class="flex"><button id="less">−</button><span id="size"></span><button id="plus">＋</button></div></div>'+[['serif','본문 글꼴','고딕','명조'],['night','화면','밝게','어둡게'],['blue','체스판','리체스 브라운','블루'],['snap','화살표 방향 보정','끄기','켜기']].map(([k,t,a,b])=>'<label class="row">'+t+'<select id="'+k+'"><option>'+a+'</option><option>'+b+'</option></select></label>').join('')+'<label class="row">자동 재생 간격<select id="speed"><option value="800">0.8초</option><option value="1600">1.6초</option><option value="3000">3초</option></select></label><hr><p>← → 수 이동 · 스페이스바 재생 및 정지 · F 보드 뒤집기 · Page Up / Down 쪽 이동</p><p>방향키와 재생 버튼은 본문 순서대로 모든 수를 따라갑니다. 괄호 안 변화수와 도해 설명도 포함됩니다. 상대 응수가 생략된 구상은 해설로 구분하고, 한 가지 보드로 확정하기 어려운 수는 파란 화살표로 표시합니다.</p><p>우클릭하면 원, 우클릭한 채 끌면 화살표가 그려집니다. Shift 또는 Ctrl은 빨강, Alt는 파랑, 두 가지를 함께 누르면 노랑입니다. 같은 표시를 반복하면 하나만 지워지고 좌클릭하면 모두 지워집니다.</p><p>읽던 쪽과 메모는 이 브라우저에 저장됩니다. 같은 브라우저에서 같은 파일을 열면 이어서 읽을 수 있습니다.</p><p>기물은 <a href="https://github.com/lichess-org/lila/tree/master/public/piece/cburnett" target="_blank" rel="noopener">Cburnett</a> © Colin M. L. Burnett (GPL v2+)입니다. <a href="https://github.com/nmrugg/stockfish.js/tree/v16.0.0" target="_blank" rel="noopener">Stockfish.js 16</a>은 GPL v3로 제공되며 이 파일에 맞게 WASM 로딩을 수정했습니다. <button id="license">라이선스 보기</button></p>')
+ openBox('읽기 설정','<div class="row">글자 크기<div class="flex"><button id="less">−</button><span id="size"></span><button id="plus">＋</button></div></div>'+[['serif','본문 글꼴','고딕','명조'],['night','화면','밝게','어둡게'],['blue','체스판','리체스 브라운','블루'],['snap','화살표 방향 보정','끄기','켜기']].map(([k,t,a,b])=>'<label class="row">'+t+'<select id="'+k+'"><option>'+a+'</option><option>'+b+'</option></select></label>').join('')+'<label class="row">자동 재생 간격<select id="speed"><option value="800">0.8초</option><option value="1600">1.6초</option><option value="3000">3초</option></select></label><hr><p>← → 수 이동 · 스페이스바 재생 및 정지 · F 보드 뒤집기 · Page Up / Down 쪽 이동</p><p>방향키와 재생 버튼은 본문 순서대로 모든 수를 따라갑니다. 괄호 안 변화수와 도해 설명도 포함됩니다. 상대 응수가 생략된 구상은 해설로 구분하고, 한 가지 보드로 확정하기 어려운 수는 파란 화살표나 원으로 표시합니다.</p><p>우클릭하면 원, 우클릭한 채 끌면 화살표가 그려집니다. Shift 또는 Ctrl은 빨강, Alt는 파랑, 두 가지를 함께 누르면 노랑입니다. 같은 표시를 반복하면 하나만 지워지고 좌클릭하면 모두 지워집니다.</p><p>읽던 쪽과 메모는 이 브라우저에 저장됩니다.</p><p>기물은 <a href="https://github.com/lichess-org/lila/tree/master/public/piece/cburnett" target="_blank" rel="noopener">Cburnett</a> © Colin M. L. Burnett (GPL v2+)입니다. <a href="https://github.com/nmrugg/stockfish.js/tree/v16.0.0" target="_blank" rel="noopener">Stockfish.js 16</a>은 GPL v3로 제공되며 이 파일에 맞게 WASM 로딩을 수정했습니다. <button id="license">라이선스 보기</button></p>')
  act('license',()=>{openBox('GNU GPL v3','<pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>');$('#panel pre').textContent=id('gpl').textContent})
  for(let k of ['serif','night','blue','snap']){id(k).selectedIndex=+!!pref[k];id(k).onchange=()=>{pref[k]=!!id(k).selectedIndex;style();save()}}
  id('speed').value=pref.speed;id('speed').onchange=()=>{pref.speed=+id('speed').value;save()}
@@ -763,6 +763,10 @@ else Promise.allSettled(pending.map(im=>im.decode())).then(()=>{if(page===pref.p
    const remote=file?await unseal(JSON.parse(dec.decode(from64(file.content))).data,'progress'):null
    if(session!==epoch)return
    if(dlg.open&&!id('syncStatus')||custom.length||auto){plan(3000);return}
+   if(remote&&!P[remote.spot.v.page]&&!id('importBook').hidden){
+    report('전체판을 열면 저장된 위치를 불러옵니다.','error')
+    return
+   }
    if(combine(remote)){
     if(!doc.spot.t){doc.spot.t=Date.now();remember()}
     const version=json(doc)
