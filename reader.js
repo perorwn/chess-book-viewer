@@ -185,9 +185,29 @@ function buildStudies(){
   if(n===prev&&i!==346)g.ids.push(...bridge,...ids)
   else studies.push({ids:ids.slice()})
  }
+ // When the main line ends at a fork, continue with the first printed
+ // line and revisit the fork for each sibling before the next example.
+ // Mid-line annotations remain selectable without diverting the main line.
+ const ends=new Map(studies.map(g=>[g.ids.at(-1),g]))
+ const forks=new Map()
+ for(const {c,ids} of B){
+  if(c!=='variation'||!ids?.length)continue
+  const g=ends.get(N[ids[0]].p)
+  if(!g||!ids.every((n,i)=>!i||N[n].p===ids[i-1]))continue
+  if(!forks.has(g))forks.set(g,[])
+  forks.get(g).push(ids)
+ }
+ for(const [g,[first,...siblings]] of forks){
+  g.ids.push(...first)
+  studies.splice(studies.indexOf(g)+1,0,...siblings.map(ids=>({ids:ids.slice(),sibling:true})))
+ }
  studies.forEach((g,i)=>g.ids.forEach(n=>studyIndex.set(n,i)))
 }
 buildStudies()
+function hasNextVariation(){
+ const i=studyIndex.get(j)
+ return i!=null&&studies[i].ids.at(-1)===j&&!!studies[i+1]?.sibling
+}
 function path(){
  let arr=[],h=j
  while(h>=0){arr.unshift(h);h=N[h].p}
@@ -240,7 +260,7 @@ function step(dir,all=false){
  }
  let h=all?line[dir>0?line.length-1:0]:line[k+dir]
  if(h!=null)select(h)
- else if(!auto&&!all)cross(dir)
+ else if(!all&&(!auto||dir>0&&hasNextVariation()))cross(dir)
  if(id('play').disabled)pause()
 }
 function play(){if(auto)return pause();if(id('play').disabled)return;id('play').innerHTML=icon('pause');auto=setInterval(()=>step(1),pref.speed)}
@@ -318,9 +338,10 @@ function paint(){
  id('first').disabled=!custom.length&&k<1
  id('before').disabled=!custom.length&&k<1&&page===0
  id('before').title=!custom.length&&(k<=1||studies[studyIndex.get(j)]?.ids[0]===j)?'이전 기보 또는 이전 쪽 (←)':'이전 수 (←)'
- id('last').disabled=id('play').disabled=custom.length>0||k>=line.length-1
+ id('last').disabled=custom.length>0||k>=line.length-1
+ id('play').disabled=custom.length>0||(k>=line.length-1&&!hasNextVariation())
  id('after').disabled=custom.length>0||(k>=line.length-1&&page>=P.length-1&&!neighbor(1))
- id('after').title=k>=line.length-1?'다음 기보 또는 다음 쪽 (→)':'다음 수 (→)'
+ id('after').title=hasNextVariation()?'다음 변화수 (→)':k>=line.length-1?'다음 기보 또는 다음 쪽 (→)':'다음 수 (→)'
  document.body.style.setProperty('--rows',pref.pvCount)
  document.body.classList.toggle('analyzing',analysis)
  id('undo').hidden=!custom.length
